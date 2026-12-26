@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  virustotal:
+    needs: build
+    uses: ./.github/workflows/virustotal.yml
+    secrets:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
+
+  publish:
+    needs: [build, virustotal]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          touch dist/virustotal.md && mv dist/virustotal.md notes.md
+          (cd dist && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --notes-file notes.md

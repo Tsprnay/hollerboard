@@ -1,0 +1,42 @@
+name: VirusTotal
+
+on:
+  workflow_call:
+    secrets:
+      VT_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+# The request limit belongs to the key, so only one scan may run at a time.
+concurrency:
+  group: virustotal
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
+    steps:
+      - if: env.VT_API_KEY == ''
+        run: echo "::notice::VT_API_KEY is not configured, skipping the scan"
+      - if: env.VT_API_KEY != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.VT_API_KEY != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hollerboard-*
+          path: dist
+          merge-multiple: true
+      - if: env.VT_API_KEY != ''
+        run: |
+          python3 scripts/virustotal.py dist --output virustotal.md
+          cat virustotal.md >> "$GITHUB_STEP_SUMMARY"
+      - if: env.VT_API_KEY != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: virustotal
+          path: virustotal.md

@@ -1,0 +1,3 @@
+# The effect is loaded by a system service, so it must not need a C runtime installer.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hollerboard
+Comment=Play sounds into your voice chat
+Comment[ru]=Звуки в голосовой чат
+Exec=hollerboard
+Icon=hollerboard
+Categories=AudioVideo;Audio;
+Terminal=false

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hollerboard: third-party licenses</title>
+<style>body{font:15px/1.5 system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem}pre{white-space:pre-wrap;background:#f4f0ec;padding:1rem;border-radius:8px}</style>
+<h1>Third-party licenses</h1>
+<p>Hollerboard is built with the open-source libraries below. The source code of each one is available at its link.</p>
+{{#each licenses}}
+<h2>{{name}}</h2>
+<ul>
+{{#each used_by}}
+<li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</html>

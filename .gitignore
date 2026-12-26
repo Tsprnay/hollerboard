@@ -1,0 +1,9 @@
+/target
+/dist
+/THIRD_PARTY_LICENSES.html
+/.idea
+*.iml
+
+# Third-party proprietary software. Must never be committed or redistributed.
+/original
+__pycache__/

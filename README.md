@@ -20,10 +20,11 @@ same microphone, and your friends hear both you and the sounds.
 - Play a sound for everyone, only for yourself, or only for others
 - Separate volumes for your headphones, your friends and your voice
 - Categories, search, drag and drop
+- Colors for sounds, and pins that keep your favorites on top
 - MP3, WAV, FLAC, OGG Vorbis, M4A/AAC and AIFF
 - Twelve starter sounds, and more from any direct link to an audio file
 - English, German, French, Spanish, Italian, Portuguese, Polish, Ukrainian and Russian
-- Import of sounds, categories and hotkeys from Soundpad
+- Import of sounds, categories and hotkeys from Soundpad, and of sound packs with an `.spl` list
 - Updates from Settings with one button, or automatically if you turn that on
 - No account and no tracking. The network is used only for links you paste and for updates
 

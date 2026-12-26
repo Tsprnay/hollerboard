@@ -1,6 +1,6 @@
 use eframe::egui::{self, Align, ComboBox, Frame, Id, Layout, Margin, Modal, RichText};
 
-use super::{primary, theme};
+use super::{primary, swatches, theme};
 #[cfg(not(windows))]
 use crate::library::VirtualOutput;
 #[cfg(windows)]
@@ -61,6 +61,18 @@ fn clip_editor(app: &mut App, ctx: &egui::Context) {
                         ui.selectable_value(&mut draft.category, Some(category.id), &category.name);
                     }
                 });
+            ui.end_row();
+
+            ui.label(text.color);
+            ui.horizontal(|ui| {
+                if let Some(color) = swatches::show(ui, draft.color, text.clear) {
+                    draft.color = color;
+                }
+                let mut custom = draft.color.unwrap_or(theme::ACCENT.to_array()[..3].try_into().unwrap());
+                if ui.color_edit_button_srgb(&mut custom).changed() {
+                    draft.color = Some(custom);
+                }
+            });
             ui.end_row();
 
             ui.label(text.volume);
@@ -183,7 +195,6 @@ fn settings(app: &mut App, ctx: &egui::Context) {
                         ui.selectable_value(current, language, name);
                     }
                 });
-                #[cfg(windows)]
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button(text.import_soundpad).clicked() {
                         app.import_soundpad();

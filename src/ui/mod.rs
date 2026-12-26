@@ -1,6 +1,7 @@
 mod dialogs;
 mod grid;
 mod icons;
+mod swatches;
 pub mod theme;
 mod transport;
 
@@ -11,6 +12,7 @@ use eframe::egui::{
 use crate::{
     app::App,
     audio::{decode::EXTENSIONS, engine::Status},
+    soundpad,
 };
 
 #[cfg(not(windows))]
@@ -55,7 +57,9 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                 app.settings_open = true;
             }
             if primary(ui, &format!("+ {}", text.add_sounds)).clicked()
-                && let Some(files) = rfd::FileDialog::new().add_filter(text.audio, EXTENSIONS).pick_files()
+                && let Some(files) = rfd::FileDialog::new()
+                    .add_filter(text.audio, &[EXTENSIONS, &[soundpad::EXTENSION]].concat())
+                    .pick_files()
             {
                 app.add_files(files);
             }

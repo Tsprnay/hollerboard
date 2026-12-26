@@ -1,13 +1,17 @@
 use std::sync::atomic::Ordering::Relaxed;
 
-use eframe::egui::{self, Align2, Rect, RichText, Sense, Stroke, StrokeKind, TextStyle, Vec2};
+use eframe::egui::{self, Align2, Color32, Rect, RichText, Sense, Stroke, StrokeKind, TextStyle, Vec2};
 
-use super::{clock, elided, theme};
+use super::{
+    clock, elided,
+    icons::{self, Icon},
+    swatches, theme,
+};
 use crate::{
     app::{App, Draft},
     audio::engine::Route,
     hotkeys,
-    library::Clip,
+    library::{Clip, Color},
 };
 
 const PAD_WIDTH: f32 = 160.0;
@@ -18,6 +22,8 @@ enum Request {
     Play(Route),
     Edit,
     Remove,
+    Pin,
+    Paint(Option<Color>),
 }
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
@@ -61,7 +67,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 category: clip.category,
                 gain: clip.gain,
                 hotkey: clip.hotkey,
+                color: clip.color,
             });
+        }
+        Request::Pin => {
+            if let Some(clip) = app.library.clip_mut(id) {
+                clip.pinned = !clip.pinned;
+            }
+        }
+        Request::Paint(color) => {
+            if let Some(clip) = app.library.clip_mut(id) {
+                clip.color = color;
+            }
         }
     }
 }
@@ -76,18 +93,30 @@ fn pad(app: &App, ui: &mut egui::Ui, clip: &Clip, width: f32) -> Option<Request>
         .find(|playback| playback.clip == clip.id)
         .map(|playback| playback.position.load(Relaxed) as f32 / playback.audio.frames.len() as f32);
 
-    let (fill, outline) = if progress.is_some() || response.is_pointer_button_down_on() {
+    let (mut fill, mut outline) = if progress.is_some() || response.is_pointer_button_down_on() {
         (theme::CARD_ACTIVE, theme::ACCENT)
     } else if response.hovered() || response.has_focus() {
         (theme::CARD_HOVER, theme::ACCENT_DARK)
     } else {
         (theme::CARD, theme::CARD)
     };
+    if let Some([red, green, blue]) = clip.color {
+        let color = Color32::from_rgb(red, green, blue);
+        fill = fill.lerp_to_gamma(color, 0.25);
+        if outline == theme::CARD {
+            outline = theme::CARD.lerp_to_gamma(color, 0.6);
+        }
+    }
     let painter = ui.painter_at(rect);
     painter.rect(rect, 12.0, fill, Stroke::new(1.0, outline), StrokeKind::Inside);
 
     let inner = rect.shrink(12.0);
-    let name = elided(ui, &clip.name, TextStyle::Body.resolve(ui.style()), theme::TEXT, inner.width(), 2);
+    let mut name_width = inner.width();
+    if clip.pinned {
+        name_width -= 18.0;
+        icons::paint(&painter, inner.right_top() + Vec2::new(-5.0, 7.0), Icon::Pin, theme::ACCENT);
+    }
+    let name = elided(ui, &clip.name, TextStyle::Body.resolve(ui.style()), theme::TEXT, name_width, 2);
     painter.galley(inner.min, name, theme::TEXT);
 
     let small = TextStyle::Small.resolve(ui.style());
@@ -122,6 +151,7 @@ fn pad(app: &App, ui: &mut egui::Ui, clip: &Clip, width: f32) -> Option<Request>
             (format!("{}: {}", text.play, text.everyone), Request::Play(Route::Everyone)),
             (format!("{}: {}", text.play, text.only_me), Request::Play(Route::OnlyMe)),
             (format!("{}: {}", text.play, text.only_others), Request::Play(Route::OnlyOthers)),
+            (if clip.pinned { text.unpin } else { text.pin }.to_owned(), Request::Pin),
             (text.edit.to_owned(), Request::Edit),
             (text.remove.to_owned(), Request::Remove),
         ] {
@@ -130,6 +160,12 @@ fn pad(app: &App, ui: &mut egui::Ui, clip: &Clip, width: f32) -> Option<Request>
                 ui.close();
             }
         }
+        ui.horizontal(|ui| {
+            if let Some(color) = swatches::show(ui, clip.color, text.clear) {
+                request = Some(Request::Paint(color));
+                ui.close();
+            }
+        });
     });
     request
 }
@@ -146,7 +182,6 @@ fn empty(app: &mut App, ui: &mut egui::Ui) {
                 if ui.button(text.starter_sounds).clicked() {
                     app.add_starter_sounds();
                 }
-                #[cfg(windows)]
                 if ui.button(text.import_soundpad).clicked() {
                     app.import_soundpad();
                 }

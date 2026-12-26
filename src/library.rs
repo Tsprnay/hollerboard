@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{audio::engine::Route, i18n::Language};
 
+/// Red, green and blue.
+pub type Color = [u8; 3];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clip {
     pub id: u64,
@@ -22,6 +25,10 @@ pub struct Clip {
     pub category: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hotkey: Option<HotKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -140,7 +147,17 @@ impl Library {
         }
         let id = self.next_id();
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        self.clips.push(Clip { id, name, path, seconds: 0.0, gain: 1.0, category, hotkey: None });
+        self.clips.push(Clip {
+            id,
+            name,
+            path,
+            seconds: 0.0,
+            gain: 1.0,
+            category,
+            hotkey: None,
+            color: None,
+            pinned: false,
+        });
         Some(id)
     }
 
@@ -157,7 +174,6 @@ impl Library {
         }
     }
 
-    #[cfg(windows)]
     pub fn uses_hotkey(&self, hotkey: HotKey) -> bool {
         let settings = &self.settings;
         [settings.stop_hotkey, settings.pause_hotkey, settings.mute_hotkey]
@@ -177,14 +193,17 @@ impl Library {
         }
     }
 
+    /// Pinned clips come first.
     pub fn filter(&self, category: Option<u64>, query: &str) -> Vec<u64> {
         let query = query.trim().to_lowercase();
-        self.clips
+        let mut clips: Vec<&Clip> = self
+            .clips
             .iter()
             .filter(|clip| category.is_none() || clip.category == category)
             .filter(|clip| clip.name.to_lowercase().contains(&query))
-            .map(|clip| clip.id)
-            .collect()
+            .collect();
+        clips.sort_by_key(|clip| !clip.pinned);
+        clips.into_iter().map(|clip| clip.id).collect()
     }
 }
 
@@ -206,6 +225,8 @@ mod tests {
         let path = dir.path().join("nested/library.toml");
         let mut library = sample();
         library.clips[0].hotkey = Some("control+Numpad4".parse().unwrap());
+        library.clips[0].color = Some([229, 72, 77]);
+        library.clips[1].pinned = true;
         library.settings.stop_hotkey = Some("F9".parse().unwrap());
         library.settings.virtual_output = VirtualOutput::Device("wasapi:abc".into());
 
@@ -256,6 +277,17 @@ mod tests {
         assert_eq!(library.filter(Some(memes), "").len(), 1);
         assert_eq!(library.filter(None, "ТИШ"), vec![library.clips[1].id]);
         assert!(library.filter(Some(memes), "тиш").is_empty());
+    }
+
+    #[test]
+    fn pinned_clips_come_first_in_their_order() {
+        let mut library = sample();
+        library.add_clip("sounds/Boing.wav".into(), None).unwrap();
+        let ids: Vec<u64> = library.clips.iter().map(|clip| clip.id).collect();
+        library.clips[1].pinned = true;
+        library.clips[2].pinned = true;
+        assert_eq!(library.filter(None, ""), vec![ids[1], ids[2], ids[0]]);
+        assert_eq!(library.filter(None, "horn"), vec![ids[0]]);
     }
 
     #[test]

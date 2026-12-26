@@ -23,7 +23,8 @@ use crate::{
     download::{Download, fetch},
     hotkeys::{self, Action, Capture, Hotkeys, Pressed},
     i18n::Text,
-    library::Library,
+    library::{Color, Library},
+    soundpad::{self, SoundList},
     starter, ui,
     update::{self, Update},
 };
@@ -32,7 +33,6 @@ use crate::{
 use crate::{
     audio::devices::DeviceInfo,
     effect::{setup, verify},
-    soundpad::{self, SoundList},
 };
 
 #[cfg(not(windows))]
@@ -41,6 +41,7 @@ use crate::library::VirtualOutput;
 const CACHE_BYTES: usize = 256 * 1024 * 1024;
 /// Clip ids start at 1.
 const PREVIEW: u64 = 0;
+const MISSING_SHOWN: usize = 5;
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -103,6 +104,7 @@ pub struct Draft {
     pub category: Option<u64>,
     pub gain: f32,
     pub hotkey: Option<hotkeys::HotKey>,
+    pub color: Option<Color>,
 }
 
 struct PlayRequest {
@@ -392,13 +394,22 @@ impl App {
                     .flatten()
                     .map(|entry| entry.path())
                     .collect();
-                entries.sort();
+                // A list knows the names and categories of the files around it.
+                entries.sort_by_cached_key(|entry| (!soundpad::is_list(entry), entry.clone()));
                 for entry in entries.iter().filter(|entry| entry.is_file()) {
-                    self.add_file(entry);
+                    self.add_entry(entry);
                 }
             } else {
-                self.add_file(&path);
+                self.add_entry(&path);
             }
+        }
+    }
+
+    fn add_entry(&mut self, path: &Path) {
+        if soundpad::is_list(path) {
+            self.import_list(path);
+        } else {
+            self.add_file(path);
         }
     }
 
@@ -424,12 +435,16 @@ impl App {
         }
     }
 
-    #[cfg(windows)]
     pub fn import_soundpad(&mut self) {
         let chosen = soundpad::default_path()
             .or_else(|| rfd::FileDialog::new().add_filter("Soundpad", &[soundpad::EXTENSION]).pick_file());
-        let Some(path) = chosen else { return };
-        let imported = match SoundList::read(&path) {
+        if let Some(path) = chosen {
+            self.import_list(&path);
+        }
+    }
+
+    fn import_list(&mut self, path: &Path) {
+        let imported = match SoundList::read(path) {
             Ok(list) => list.import(&mut self.library),
             Err(error) => {
                 self.message = Some(format!("{error:#}"));
@@ -440,7 +455,11 @@ impl App {
         self.category = None;
         self.query.clear();
         if !imported.missing.is_empty() {
-            self.message = Some(format!("{} {}", self.text().import_missing, imported.missing.join(", ")));
+            let mut names = imported.missing[..imported.missing.len().min(MISSING_SHOWN)].join(", ");
+            if imported.missing.len() > MISSING_SHOWN {
+                names += &format!(" +{}", imported.missing.len() - MISSING_SHOWN);
+            }
+            self.message = Some(format!("{} {names}", self.text().import_missing));
         } else if imported.clips.is_empty() {
             self.message = Some(self.text().import_nothing.to_owned());
         }
@@ -580,6 +599,7 @@ impl App {
             clip.category = draft.category;
             clip.gain = draft.gain;
             clip.hotkey = draft.hotkey;
+            clip.color = draft.color;
         }
         self.bind_hotkeys();
     }

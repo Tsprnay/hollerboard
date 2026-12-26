@@ -19,6 +19,7 @@ pub enum Icon {
     MicOff,
     Headphones,
     Speaker,
+    Pin,
 }
 
 /// Draws an icon designed on a 16 by 16 grid.
@@ -70,6 +71,11 @@ pub fn paint(painter: &Painter, center: Pos2, icon: Icon, color: Color32) {
             arc(8.0, 8.5, 5.5, PI, TAU);
             painter.rect_filled(area(1.5, 8.5, 5.0, 13.5), 1.4, color);
             painter.rect_filled(area(11.0, 8.5, 14.5, 13.5), 1.4, color);
+        }
+        Icon::Pin => {
+            painter.rect_filled(area(4.5, 1.5, 11.5, 3.5), 0.8, color);
+            fill(vec![at(6.0, 3.0), at(10.0, 3.0), at(10.5, 7.0), at(12.5, 9.5), at(3.5, 9.5), at(5.5, 7.0)]);
+            painter.line_segment([at(8.0, 9.5), at(8.0, 14.5)], stroke);
         }
         Icon::Speaker => {
             painter.rect_filled(area(1.5, 5.8, 4.5, 10.2), 0.8, color);

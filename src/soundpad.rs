@@ -1,4 +1,4 @@
-//! Reads the sound list that Soundpad keeps for its user.
+//! Reads sound lists of Soundpad: the one it keeps for its user and packs that people share.
 
 use std::{
     fs,
@@ -17,11 +17,14 @@ const MODIFIERS: [(u32, Modifiers); 4] =
     [(1, Modifiers::ALT), (2, Modifiers::CONTROL), (4, Modifiers::SHIFT), (8, Modifiers::META)];
 
 pub struct SoundList {
+    folder: PathBuf,
+    /// The name of a shared pack, `None` for the user's own list.
+    pack: Option<String>,
     sounds: Vec<Sound>,
 }
 
 struct Sound {
-    path: PathBuf,
+    url: String,
     title: String,
     category: Option<String>,
     hotkey: Option<HotKey>,
@@ -38,19 +41,26 @@ pub fn default_path() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
+pub fn is_list(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION))
+}
+
 impl SoundList {
     pub fn read(path: &Path) -> Result<Self> {
         let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-        Self::parse(&text).with_context(|| format!("{} is not a Soundpad list", path.display()))
+        let own = default_path().is_some_and(|own| own == path);
+        let pack = path.file_stem().filter(|_| !own).map(|name| name.to_string_lossy().into_owned());
+        Self::parse(&text, path.parent().unwrap_or(path), pack)
+            .with_context(|| format!("{} is not a Soundpad list", path.display()))
     }
 
-    fn parse(text: &str) -> Result<Self> {
+    fn parse(text: &str, folder: &Path, pack: Option<String>) -> Result<Self> {
         let document = Document::parse(text.trim_start_matches('\u{feff}'))?;
         let root = document.root_element();
         ensure!(root.has_tag_name("Soundlist"), "no sound list inside");
         let mut sounds: Vec<Sound> = children(root, "Sound")
             .map(|sound| Sound {
-                path: sound.attribute("url").unwrap_or_default().into(),
+                url: sound.attribute("url").unwrap_or_default().to_owned(),
                 title: sound.attribute("title").unwrap_or_default().trim().to_owned(),
                 category: None,
                 hotkey: hotkey(sound),
@@ -59,34 +69,52 @@ impl SoundList {
         for categories in children(root, "Categories") {
             assign(categories, None, &mut sounds);
         }
-        Ok(Self { sounds })
+        Ok(Self { folder: folder.to_owned(), pack, sounds })
+    }
+
+    /// Shared lists keep the paths of another computer, so the files are also searched next to the list.
+    fn locate(&self, url: &str) -> Option<PathBuf> {
+        // A shared list must not make Windows sign in to a stranger's server.
+        let network = url.starts_with(['/', '\\']) && url[1..].starts_with(['/', '\\']);
+        let path = Path::new(url);
+        if path.is_absolute() && !(network && self.pack.is_some()) && path.is_file() {
+            return Some(path.to_owned());
+        }
+        let parts: Vec<&str> = url
+            .split(['/', '\\'])
+            .filter(|part| !matches!(*part, "" | "." | "..") && !part.contains(':'))
+            .collect();
+        (0..parts.len())
+            .map(|start| self.folder.join(parts[start..].iter().collect::<PathBuf>()))
+            .find(|path| path.is_file())
     }
 
     /// Adds what the library does not have yet. The sound files stay where they are.
-    pub fn import(self, library: &mut Library) -> Imported {
+    pub fn import(&self, library: &mut Library) -> Imported {
         let mut imported = Imported::default();
-        for sound in self.sounds {
-            if !sound.path.is_file() {
-                imported.missing.push(sound.title);
+        for sound in &self.sounds {
+            let Some(path) = self.locate(&sound.url) else {
+                let name = if sound.title.is_empty() { &sound.url } else { &sound.title };
+                imported.missing.push(name.clone());
+                continue;
+            };
+            if library.clips.iter().any(|clip| clip.path == path) {
                 continue;
             }
-            if library.clips.iter().any(|clip| clip.path == sound.path) {
-                continue;
-            }
-            let category = sound.category.map(|name| {
-                let known = library.categories.iter().find(|category| category.name == name);
-                known.map(|category| category.id).unwrap_or_else(|| library.add_category(&name))
+            let category = sound.category.as_ref().or(self.pack.as_ref()).map(|name| {
+                let known = library.categories.iter().find(|category| category.name == *name);
+                known.map(|category| category.id).unwrap_or_else(|| library.add_category(name))
             });
-            let Some(id) = library.add_clip(sound.path.clone(), category) else { continue };
+            let Some(id) = library.add_clip(path.clone(), category) else { continue };
             if let Some(clip) = library.clip_mut(id).filter(|_| !sound.title.is_empty()) {
-                clip.name = sound.title;
+                clip.name = sound.title.clone();
             }
             if let Some(hotkey) = sound.hotkey.filter(|&hotkey| !library.uses_hotkey(hotkey))
                 && let Some(clip) = library.clip_mut(id)
             {
                 clip.hotkey = Some(hotkey);
             }
-            imported.clips.push((id, sound.path));
+            imported.clips.push((id, path));
         }
         imported
     }
@@ -172,6 +200,10 @@ fn assign(parent: Node, prefix: Option<&str>, sounds: &mut [Sound]) {
 mod tests {
     use super::*;
 
+    fn parse(text: &str) -> Result<SoundList> {
+        SoundList::parse(text, Path::new(""), None)
+    }
+
     fn list(folder: &Path) -> String {
         for name in ["horn.mp3", "rain.mp3", "loose.mp3"] {
             fs::write(folder.join(name), "").unwrap();
@@ -202,7 +234,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut library = Library::default();
         let known = library.add_category("Мемы");
-        let imported = SoundList::parse(&list(folder.path())).unwrap().import(&mut library);
+        let imported = parse(&list(folder.path())).unwrap().import(&mut library);
 
         assert_eq!(imported.missing, ["Gone"]);
         assert_eq!(imported.clips.len(), 3);
@@ -234,7 +266,7 @@ mod tests {
         );
         let mut library = Library::default();
         library.settings.stop_hotkey = Some("F6".parse().unwrap());
-        SoundList::parse(&text).unwrap().import(&mut library);
+        parse(&text).unwrap().import(&mut library);
         let hotkeys: Vec<_> = library.clips.iter().map(|clip| clip.hotkey).collect();
         let expected = ["BracketRight", "control+Numpad5", "alt+KeyK", "control+shift+F6"]
             .map(|text| Some(text.parse().unwrap()));
@@ -248,15 +280,45 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let text = list(folder.path());
         let mut library = Library::default();
-        SoundList::parse(&text).unwrap().import(&mut library);
+        parse(&text).unwrap().import(&mut library);
         let before = library.clone();
-        assert!(SoundList::parse(&text).unwrap().import(&mut library).clips.is_empty());
+        assert!(parse(&text).unwrap().import(&mut library).clips.is_empty());
         assert_eq!(library, before);
     }
 
     #[test]
+    fn finds_the_sounds_of_a_shared_pack() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = |name: &str| folder.path().join(name);
+        fs::create_dir(path("memes")).unwrap();
+        for name in ["horn.mp3", "memes/rain.mp3", "near.mp3"] {
+            fs::write(path(name), "").unwrap();
+        }
+        let list = path("Party.SPL");
+        let text = r#"<Soundlist>
+            <Sound url="Q:\Users\someone\Music\horn.mp3" title="Horn"/>
+            <Sound url="Q:\Users\someone\memes\rain.mp3" title="Rain"/>
+            <Sound url="..\near.mp3" title="Near"/>
+            <Sound url="Q:\Music\gone.mp3" title=""/>
+            <Categories><Category name="Weather"><Sound id="1"/></Category></Categories>
+        </Soundlist>"#;
+        fs::write(&list, text).unwrap();
+        let mut library = Library::default();
+        let imported = SoundList::read(&list).unwrap().import(&mut library);
+
+        assert_eq!(imported.missing, ["Q:\\Music\\gone.mp3"]);
+        let paths: Vec<PathBuf> = imported.clips.into_iter().map(|(_, path)| path).collect();
+        assert_eq!(paths, [path("horn.mp3"), path("memes").join("rain.mp3"), path("near.mp3")]);
+        let category = |clip: usize| {
+            let id = library.clips[clip].category;
+            library.categories.iter().find(|category| Some(category.id) == id).unwrap().name.as_str()
+        };
+        assert_eq!([category(0), category(1), category(2)], ["Party", "Weather", "Party"]);
+    }
+
+    #[test]
     fn refuses_other_files() {
-        assert!(SoundList::parse("<Playlist/>").is_err());
-        assert!(SoundList::parse("not xml").is_err());
+        assert!(parse("<Playlist/>").is_err());
+        assert!(parse("not xml").is_err());
     }
 }

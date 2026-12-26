@@ -106,6 +106,9 @@ first, especially the part about where code may come from.
 
 ## License
 
+Copyright 2026 [Tsprnay](https://github.com/Tsprnay). If you use the code or share a modified version,
+keep this copyright notice and the license text with it.
+
 Hollerboard is available under the [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE)
 license, at your option. Third-party licenses are included with every download.
 

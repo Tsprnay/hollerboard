@@ -14,7 +14,7 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 use hollerboard_link::{SECTION_FILE, Section};
-use hollerboard_mic::{CLSID, FRIENDLY_NAME, INTERFACE};
+use hollerboard_mic::{CLSID, COPYRIGHT, FRIENDLY_NAME, INTERFACE};
 use windows::{
     Win32::{
         Foundation::{CloseHandle, ERROR_CANCELLED},
@@ -307,7 +307,7 @@ fn register(machine: &RegKey, library: &Path) -> Result<()> {
     let (object, _) =
         machine.create_subkey(format!(r"SOFTWARE\Classes\AudioEngine\AudioProcessingObjects\{id}"))?;
     object.set_value("FriendlyName", &FRIENDLY_NAME)?;
-    object.set_value("Copyright", &"Hollerboard contributors")?;
+    object.set_value("Copyright", &COPYRIGHT)?;
     object.set_value("APOInterface0", &format!("{{{INTERFACE:?}}}"))?;
     for (name, value) in [
         ("MajorVersion", 1),

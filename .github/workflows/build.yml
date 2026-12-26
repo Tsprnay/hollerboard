@@ -41,6 +41,20 @@ jobs:
       - run: cargo about generate --locked --target ${{ matrix.target }} packaging/licenses.hbs -o THIRD_PARTY_LICENSES.html
       - run: cargo build --locked --release --workspace --target ${{ matrix.target }}
       - run: scripts/package.sh ${{ matrix.target }} ${{ matrix.os }} ${{ matrix.arch }}
+      - if: matrix.os == 'windows' && matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist/*-setup.exe).FullName
+          $folder = "$env:RUNNER_TEMP\hollerboard"
+          $install = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /DIR=$folder" -Wait -PassThru
+          if ($install.ExitCode) { throw "setup failed: $($install.ExitCode)" }
+          foreach ($file in 'hollerboard.exe', 'hollerboard_mic.dll', 'LICENSE-MIT', 'NOTICE') {
+            if (!(Test-Path "$folder\$file")) { throw "$file was not installed" }
+          }
+          if (Test-Path "$folder\portable") { throw 'the installed copy must not be portable' }
+          Start-Process "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          for ($i = 0; (Test-Path "$folder\hollerboard.exe") -and $i -lt 30; $i++) { Start-Sleep 1 }
+          if (Test-Path "$folder\hollerboard.exe") { throw 'the uninstaller left files behind' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hollerboard-${{ matrix.os }}-${{ matrix.arch }}

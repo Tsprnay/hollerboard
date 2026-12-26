@@ -11,7 +11,7 @@ bin="target/$target/release"
 dist=dist
 
 rm -rf "$stage" && mkdir -p "$stage" "$dist"
-docs=(README.md LICENSE-MIT LICENSE-APACHE)
+docs=(README.md LICENSE-MIT LICENSE-APACHE NOTICE)
 [ -f THIRD_PARTY_LICENSES.html ] && docs+=(THIRD_PARTY_LICENSES.html)
 
 case $os in

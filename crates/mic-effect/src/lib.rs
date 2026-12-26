@@ -8,4 +8,4 @@ mod aggregate;
 mod effect;
 mod exports;
 
-pub use effect::{CLSID, FRIENDLY_NAME, INTERFACE};
+pub use effect::{CLSID, COPYRIGHT, FRIENDLY_NAME, INTERFACE};

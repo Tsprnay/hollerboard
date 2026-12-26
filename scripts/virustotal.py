@@ -1,4 +1,4 @@
-"""Uploads files to VirusTotal and writes a Markdown report.
+"""Uploads files to VirusTotal, or scans known ones again, and writes a Markdown report.
 
 The public API allows 4 requests per minute, and polling counts as well as
 uploading, so every request goes through the same limiter.
@@ -18,6 +18,7 @@ from pathlib import Path
 API = "https://www.virustotal.com/api/v3"
 DIRECT_UPLOAD_LIMIT = 32 * 1024 * 1024
 RETRIES = 5
+BEGIN, END = "<!-- virustotal -->", "<!-- /virustotal -->"
 
 
 class Client:
@@ -62,20 +63,33 @@ class Client:
         answer = self.request(url, body, f"multipart/form-data; boundary={boundary}")
         return answer["data"]["id"], hashlib.sha256(content).hexdigest()
 
+    def rescan(self, digest):
+        return self.request(f"{API}/files/{digest}/analyse", data=b"")["data"]["id"], digest
+
     def analysis(self, identifier):
         attributes = self.request(f"{API}/analyses/{identifier}")["data"]["attributes"]
-        return attributes["stats"] if attributes["status"] == "completed" else None
+        if attributes["status"] != "completed":
+            return None
+        results = attributes.get("results", {}).items()
+        flagged = [
+            f"{engine}: {result.get('result')}"
+            for engine, result in sorted(results)
+            if result.get("category") in ("malicious", "suspicious")
+        ]
+        return attributes["stats"] | {"engines": flagged}
 
 
 def scan(client, files, timeout):
+    """`files` maps names to a path to upload or to the SHA-256 of a file that VirusTotal already has."""
     pending, results = {}, {}
-    for path in files:
-        print(f"uploading {path.name}", flush=True)
+    for name, source in files.items():
+        print(f"submitting {name}", flush=True)
         try:
-            pending[path.name], digest = client.upload(path)
-            results[path.name] = (digest, None)
+            submit = client.upload if isinstance(source, Path) else client.rescan
+            pending[name], digest = submit(source)
+            results[name] = (digest, None)
         except (urllib.error.URLError, TimeoutError) as error:
-            print(f"::warning::VirusTotal upload of {path.name} failed: {error}", flush=True)
+            print(f"::warning::VirusTotal did not accept {name}: {error}", flush=True)
 
     deadline = client.clock() + timeout
     while pending and client.clock() < deadline:
@@ -94,7 +108,7 @@ def scan(client, files, timeout):
 
 
 def report(results):
-    lines = ["| File | VirusTotal |", "| --- | --- |"]
+    lines = [BEGIN, "", "| File | VirusTotal |", "| --- | --- |"]
     for name, (digest, stats) in sorted(results.items()):
         verdict = "scan in progress"
         if stats:
@@ -102,27 +116,52 @@ def report(results):
             total = flagged + stats.get("undetected", 0) + stats.get("harmless", 0)
             verdict = f"{flagged} / {total}"
         lines.append(f"| `{name}` | [{verdict}](https://www.virustotal.com/gui/file/{digest}) |")
-    return "\n".join(lines) + "\n"
+    for name, (_, stats) in sorted(results.items()):
+        if stats and stats.get("engines"):
+            lines += ["", f"`{name}` was flagged by " + ", ".join(stats["engines"])]
+    return "\n".join([*lines, "", END]) + "\n"
+
+
+def replace_report(notes, text):
+    """Swaps the report inside release notes, or adds it at the top."""
+    start, end = notes.find(BEGIN), notes.find(END)
+    if start < 0 or end < start:
+        return f"{text}\n{notes}"
+    return notes[:start] + text.rstrip("\n") + notes[end + len(END) :]
+
+
+def read_sums(path):
+    lines = (line.split(maxsplit=1) for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+    return {name.lstrip("*"): digest for digest, name in lines}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
+    parser.add_argument("source", type=Path, help="folder to upload, or a SHA256SUMS file to scan again")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--notes", type=Path, help="release notes to put the report into")
     parser.add_argument("--timeout", type=float, default=900, help="seconds to wait for results")
     options = parser.parse_args()
 
     key = os.environ.get("VT_API_KEY")
     if not key:
         sys.exit("VT_API_KEY is not set")
-    files = sorted(path for path in options.folder.rglob("*") if path.is_file())
+    if options.source.is_dir():
+        files = {path.name: path for path in sorted(options.source.rglob("*")) if path.is_file()}
+    else:
+        files = read_sums(options.source)
     if not files:
-        sys.exit(f"no files in {options.folder}")
+        sys.exit(f"no files in {options.source}")
 
     results = scan(Client(key), files, options.timeout)
-    options.output.write_text(report(results), encoding="utf-8")
     if not results:
-        sys.exit("nothing was uploaded")
+        sys.exit("nothing was scanned")
+    text = report(results)
+    if options.notes:
+        if len(results) < len(files):
+            sys.exit("some files were not scanned, keeping the old report")
+        text = replace_report(options.notes.read_text(encoding="utf-8"), text)
+    options.output.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

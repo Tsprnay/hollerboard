@@ -46,7 +46,7 @@ use {
 pub const CLSID: GUID = GUID::from_u128(0x5f1d7c1e_8a0b_4c55_9d43_2b7e60f1a9c4);
 pub const FRIENDLY_NAME: &str = "Hollerboard microphone effect";
 pub const INTERFACE: GUID = IAudioProcessingObject::IID;
-const COPYRIGHT: &str = "Hollerboard contributors";
+pub const COPYRIGHT: &str = "Copyright 2026 Tsprnay";
 
 /// The shared file lies next to this library.
 #[cfg(not(test))]

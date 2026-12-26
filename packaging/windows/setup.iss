@@ -4,7 +4,10 @@
 AppId={{7B0E3E0B-5C0B-4C9E-9C53-0C2F3B1D9A67}
 AppName=Hollerboard
 AppVersion={#AppVersion}
-AppPublisher=Hollerboard contributors
+AppPublisher=Tsprnay
+AppCopyright=Copyright 2026 Tsprnay
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Hollerboard setup
 AppPublisherURL=https://github.com/Tsprnay/hollerboard
 DefaultDirName={autopf}\Hollerboard
 DisableProgramGroupPage=yes

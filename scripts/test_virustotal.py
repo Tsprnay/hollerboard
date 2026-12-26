@@ -50,7 +50,7 @@ class VirusTotalTest(unittest.TestCase):
         paths = [Path(folder.name, f"build-{index}.zip") for index in range(count)]
         for path in paths:
             path.write_bytes(path.name.encode())
-        return paths
+        return {path.name: path for path in paths}
 
     def assert_within_limit(self, times):
         for start in times:
@@ -83,17 +83,34 @@ class VirusTotalTest(unittest.TestCase):
         self.assertLess(server.now, 400)
 
     def test_large_files_use_a_separate_address(self):
-        path = self.files(1)[0]
+        path = self.files(1)["build-0.zip"]
         path.write_bytes(bytes(virustotal.DIRECT_UPLOAD_LIMIT + 1))
         server = FakeServer()
         server.client().upload(path)
         self.assertEqual(len(server.times), 2)
 
     def test_report(self):
-        stats = {"malicious": 1, "suspicious": 1, "undetected": 60, "harmless": 0}
+        stats = {"malicious": 1, "suspicious": 1, "undetected": 60, "harmless": 0, "engines": ["Acme: Generic"]}
         text = virustotal.report({"a.zip": ("abc", stats), "b.zip": ("def", None)})
         self.assertIn("| `a.zip` | [2 / 62](https://www.virustotal.com/gui/file/abc) |", text)
         self.assertIn("scan in progress", text)
+        self.assertIn("`a.zip` was flagged by Acme: Generic", text)
+
+    def test_known_files_are_scanned_again_by_hash(self):
+        sums = Path(next(iter(self.files(1).values()))).with_name("SHA256SUMS")
+        sums.write_text("abc  a.zip\ndef *b.zip\n")
+        server = FakeServer()
+        results = virustotal.scan(server.client(), virustotal.read_sums(sums), timeout=900)
+        self.assertEqual({name: digest for name, (digest, _) in results.items()}, {"a.zip": "abc", "b.zip": "def"})
+        self.assert_within_limit(server.times)
+
+    def test_a_new_report_replaces_the_old_one(self):
+        old = virustotal.report({"a.zip": ("abc", None)}) + "\n## Changes\n"
+        new = virustotal.replace_report(old, virustotal.report({"b.zip": ("def", None)}))
+        self.assertNotIn("a.zip", new)
+        self.assertIn("b.zip", new)
+        self.assertTrue(new.endswith("\n## Changes\n"))
+        self.assertIn("b.zip", virustotal.replace_report("## Changes", new))
 
 
 if __name__ == "__main__":

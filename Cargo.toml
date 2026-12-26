@@ -70,7 +70,7 @@ tempfile = "3.27.0"
 winresource = "0.1.34"
 
 [package.metadata.deb]
-maintainer = "Hollerboard contributors <noreply@github.com>"
+maintainer = "Tsprnay <noreply@github.com>"
 section = "sound"
 extended-description = "A soundboard that plays your clips into voice chat."
 assets = [
@@ -79,5 +79,6 @@ assets = [
     ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/hollerboard.png", "644"],
     ["LICENSE-MIT", "usr/share/doc/hollerboard/", "644"],
     ["LICENSE-APACHE", "usr/share/doc/hollerboard/", "644"],
+    ["NOTICE", "usr/share/doc/hollerboard/", "644"],
     ["THIRD_PARTY_LICENSES.html", "usr/share/doc/hollerboard/", "644"],
 ]

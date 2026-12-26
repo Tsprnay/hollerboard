@@ -23,6 +23,7 @@ case $os in
       MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DAppVersion=$version" "/DArch=$arch" \
         "/DSource=$(cygpath -aw "$stage")" "/DOutput=$(cygpath -aw "$dist")" packaging/windows/setup.iss
     fi
+    (cd target/package && 7z a -tzip -bso0 "../../$dist/$name.zip" "$name")
     touch "$stage/portable"
     (cd target/package && 7z a -tzip -bso0 "../../$dist/$name-portable.zip" "$name")
     ;;

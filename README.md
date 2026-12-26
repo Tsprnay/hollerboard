@@ -30,11 +30,12 @@ Get the latest build from [Releases](https://github.com/Tsprnay/hollerboard/rele
 
 | | Package | Portable |
 | --- | --- | --- |
-| Windows x64, ARM64 | | `-portable.zip` |
+| Windows x64, ARM64 | `.zip` | `-portable.zip` |
 | Linux x64, ARM64 | `.deb` | `-portable.tar.gz` |
 | macOS Apple silicon, Intel | `.dmg` | |
 
-The portable version keeps its library next to the program. Release notes link to the
+On Windows, unpack the archive and run `hollerboard.exe`. The portable version keeps its
+library next to the program, the others keep it in your user profile. Release notes link to the
 VirusTotal scan of every file, and `SHA256SUMS` holds the checksums.
 
 The builds are not signed yet. Windows SmartScreen may show a warning, and macOS needs

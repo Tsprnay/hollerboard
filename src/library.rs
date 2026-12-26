@@ -157,6 +157,15 @@ impl Library {
         }
     }
 
+    #[cfg(windows)]
+    pub fn uses_hotkey(&self, hotkey: HotKey) -> bool {
+        let settings = &self.settings;
+        [settings.stop_hotkey, settings.pause_hotkey, settings.mute_hotkey]
+            .into_iter()
+            .chain(self.clips.iter().map(|clip| clip.hotkey))
+            .any(|used| used == Some(hotkey))
+    }
+
     /// Takes a hotkey away from whatever uses it now.
     pub fn release_hotkey(&mut self, hotkey: HotKey) {
         let settings = &mut self.settings;

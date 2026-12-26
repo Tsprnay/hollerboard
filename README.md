@@ -23,7 +23,7 @@ same microphone, and your friends hear both you and the sounds.
 - MP3, WAV, FLAC, OGG Vorbis, M4A/AAC and AIFF
 - Twelve starter sounds, and more from any direct link to an audio file
 - English, German, French, Spanish, Italian, Portuguese, Polish, Ukrainian and Russian
-- Import of sounds, names and categories from Soundpad
+- Import of sounds, categories and hotkeys from Soundpad
 - Updates from Settings with one button, or automatically if you turn that on
 - No account and no tracking. The network is used only for links you paste and for updates
 

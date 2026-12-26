@@ -6,11 +6,13 @@ use std::{
 };
 
 use anyhow::{Context, Result, ensure};
+use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use roxmltree::{Document, Node};
 
 use crate::library::Library;
 
 pub const EXTENSION: &str = "spl";
+const CONTROL: u32 = 2;
 
 pub struct SoundList {
     sounds: Vec<Sound>,
@@ -20,6 +22,7 @@ struct Sound {
     path: PathBuf,
     title: String,
     category: Option<String>,
+    hotkey: Option<HotKey>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -48,6 +51,7 @@ impl SoundList {
                 path: sound.attribute("url").unwrap_or_default().into(),
                 title: sound.attribute("title").unwrap_or_default().trim().to_owned(),
                 category: None,
+                hotkey: hotkey(sound),
             })
             .collect();
         for categories in children(root, "Categories") {
@@ -75,6 +79,11 @@ impl SoundList {
             if let Some(clip) = library.clip_mut(id).filter(|_| !sound.title.is_empty()) {
                 clip.name = sound.title;
             }
+            if let Some(hotkey) = sound.hotkey.filter(|&hotkey| !library.uses_hotkey(hotkey))
+                && let Some(clip) = library.clip_mut(id)
+            {
+                clip.hotkey = Some(hotkey);
+            }
             imported.clips.push((id, sound.path));
         }
         imported
@@ -83,6 +92,61 @@ impl SoundList {
 
 fn children<'a>(node: Node<'a, 'a>, tag: &'static str) -> impl Iterator<Item = Node<'a, 'a>> {
     node.children().filter(move |child| child.has_tag_name(tag))
+}
+
+fn hotkey(sound: Node) -> Option<HotKey> {
+    let number = |name| sound.attribute(name).and_then(|value| value.parse::<u32>().ok());
+    let modifiers = match number("keyModifiers").unwrap_or(0) {
+        0 => Modifiers::empty(),
+        CONTROL => Modifiers::CONTROL,
+        _ => return None,
+    };
+    Some(HotKey::new(Some(modifiers), code_of(number("key")?)?))
+}
+
+/// Soundpad stores virtual key codes of Windows.
+fn code_of(key: u32) -> Option<Code> {
+    let name = match key {
+        0x30..=0x39 => format!("Digit{}", key - 0x30),
+        0x41..=0x5A => format!("Key{}", char::from_u32(key)?),
+        0x60..=0x69 => format!("Numpad{}", key - 0x60),
+        0x70..=0x87 => format!("F{}", key - 0x6F),
+        _ => {
+            return Some(match key {
+                0x13 => Code::Pause,
+                0x20 => Code::Space,
+                0x21 => Code::PageUp,
+                0x22 => Code::PageDown,
+                0x23 => Code::End,
+                0x24 => Code::Home,
+                0x25 => Code::ArrowLeft,
+                0x26 => Code::ArrowUp,
+                0x27 => Code::ArrowRight,
+                0x28 => Code::ArrowDown,
+                0x2D => Code::Insert,
+                0x2E => Code::Delete,
+                0x6A => Code::NumpadMultiply,
+                0x6B => Code::NumpadAdd,
+                0x6D => Code::NumpadSubtract,
+                0x6E => Code::NumpadDecimal,
+                0x6F => Code::NumpadDivide,
+                0x91 => Code::ScrollLock,
+                0xBA => Code::Semicolon,
+                0xBB => Code::Equal,
+                0xBC => Code::Comma,
+                0xBD => Code::Minus,
+                0xBE => Code::Period,
+                0xBF => Code::Slash,
+                0xC0 => Code::Backquote,
+                0xDB => Code::BracketLeft,
+                0xDC => Code::Backslash,
+                0xDD => Code::BracketRight,
+                0xDE => Code::Quote,
+                _ => return None,
+            });
+        }
+    };
+    name.parse().ok()
 }
 
 /// Categories refer to sounds by their place in the list. The first one wins, because a clip has one category.
@@ -150,6 +214,30 @@ mod tests {
         assert_eq!(library.clips[0].category, Some(known));
         assert_eq!(library.clips[1].category, Some(library.categories[1].id));
         assert_eq!(library.clips[2].category, None);
+    }
+
+    #[test]
+    fn hotkeys_move_unless_they_are_taken() {
+        let folder = tempfile::tempdir().unwrap();
+        let sound = |file: &str, keys: &str| {
+            let path = folder.path().join(file);
+            fs::write(&path, "").unwrap();
+            format!(r#"<Sound url="{}" title="" {keys}/>"#, path.display())
+        };
+        let text = format!(
+            "<Soundlist>{}{}{}{}</Soundlist>",
+            sound("a.mp3", r#"keyModifiers="0" key="221""#),
+            sound("b.mp3", r#"keyModifiers="2" key="101""#),
+            sound("c.mp3", r#"keyModifiers="0" key="117""#),
+            sound("d.mp3", r#"keyModifiers="0" key="7""#),
+        );
+        let mut library = Library::default();
+        library.settings.stop_hotkey = Some("F6".parse().unwrap());
+        SoundList::parse(&text).unwrap().import(&mut library);
+        let hotkeys: Vec<_> = library.clips.iter().map(|clip| clip.hotkey).collect();
+        let expected = ["BracketRight", "control+Numpad5"].map(|text| Some(text.parse().unwrap()));
+        assert_eq!(hotkeys, [expected[0], expected[1], None, None]);
+        assert!(library.settings.stop_hotkey.is_some());
     }
 
     #[test]

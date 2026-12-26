@@ -447,6 +447,7 @@ impl App {
         for clip in imported.clips {
             let _ = self.measure.send(clip);
         }
+        self.bind_hotkeys();
     }
 
     pub fn request_link(&mut self, request: LinkRequest, ctx: &egui::Context) {

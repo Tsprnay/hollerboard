@@ -221,6 +221,17 @@ pub fn label(hotkey: HotKey) -> String {
         Code::NumpadMultiply => "Num *".into(),
         Code::NumpadDivide => "Num /".into(),
         Code::NumpadDecimal => "Num .".into(),
+        Code::Minus => "-".into(),
+        Code::Equal => "=".into(),
+        Code::Comma => ",".into(),
+        Code::Period => ".".into(),
+        Code::Slash => "/".into(),
+        Code::Backslash => "\\".into(),
+        Code::Semicolon => ";".into(),
+        Code::Quote => "'".into(),
+        Code::BracketLeft => "[".into(),
+        Code::BracketRight => "]".into(),
+        Code::Backquote => "`".into(),
         _ => match code.strip_prefix("Numpad") {
             Some(rest) => format!("Num {rest}"),
             None => code.trim_start_matches("Key").trim_start_matches("Digit").to_owned(),
@@ -252,6 +263,7 @@ mod tests {
         assert_eq!(label("Numpad7".parse().unwrap()), "Num 7");
         assert_eq!(label("control+NumpadAdd".parse().unwrap()), "Ctrl+Num +");
         assert_eq!(label("F12".parse().unwrap()), "F12");
+        assert_eq!(label("alt+BracketRight".parse().unwrap()), "Alt+]");
     }
 
     #[test]

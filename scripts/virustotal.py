@@ -122,6 +122,10 @@ def report(results):
     return "\n".join([*lines, "", END]) + "\n"
 
 
+def is_complete(results, files):
+    return all(results.get(name, (None, None))[1] for name in files)
+
+
 def replace_report(notes, text):
     """Swaps the report inside release notes, or adds it at the top."""
     start, end = notes.find(BEGIN), notes.find(END)
@@ -158,7 +162,7 @@ def main():
         sys.exit("nothing was scanned")
     text = report(results)
     if options.notes:
-        if len(results) < len(files):
+        if not is_complete(results, files):
             sys.exit("some files were not scanned, keeping the old report")
         text = replace_report(options.notes.read_text(encoding="utf-8"), text)
     options.output.write_text(text, encoding="utf-8")

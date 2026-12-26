@@ -112,6 +112,13 @@ class VirusTotalTest(unittest.TestCase):
         self.assertTrue(new.endswith("\n## Changes\n"))
         self.assertIn("b.zip", virustotal.replace_report("## Changes", new))
 
+    def test_unfinished_scans_are_not_complete(self):
+        files = {"a.zip": "abc", "b.zip": "def"}
+        done = ("abc", {"malicious": 0})
+        self.assertTrue(virustotal.is_complete({"a.zip": done, "b.zip": done}, files))
+        self.assertFalse(virustotal.is_complete({"a.zip": done, "b.zip": ("def", None)}, files))
+        self.assertFalse(virustotal.is_complete({"a.zip": done}, files))
+
 
 if __name__ == "__main__":
     unittest.main()

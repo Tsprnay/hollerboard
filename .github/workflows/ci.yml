@@ -59,10 +59,3 @@ jobs:
   build:
     needs: [lint, test, licenses]
     uses: ./.github/workflows/build.yml
-
-  virustotal:
-    if: github.event_name == 'push'
-    needs: build
-    uses: ./.github/workflows/virustotal.yml
-    secrets:
-      VT_API_KEY: ${{ secrets.VT_API_KEY }}

@@ -1,0 +1,28 @@
+name: Scan report
+
+# Copies the current VirusTotal results into the notes of the latest release.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: virustotal
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh release download "$tag" --pattern SHA256SUMS
+          gh release view "$tag" --json body --jq .body > notes.md
+          python3 scripts/virustotal.py SHA256SUMS --notes notes.md --output new-notes.md
+          gh release edit "$tag" --notes-file new-notes.md
+          cat new-notes.md >> "$GITHUB_STEP_SUMMARY"

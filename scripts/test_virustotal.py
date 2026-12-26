@@ -32,10 +32,9 @@ class FakeServer:
             return self.answer({"id": f"scan-{len(self.times)}"})
         self.polls[request.full_url] = self.polls.get(request.full_url, 0) + 1
         done = self.polls[request.full_url] >= self.polls_until_done
-        if "/files/" in request.full_url:
-            stats = {"malicious": 0 if done else 1, "undetected": 61}
-            return self.answer({"attributes": {"last_analysis_date": 200 if done else 100, "last_analysis_stats": stats}})
         stats = {"malicious": 1, "suspicious": 0, "undetected": 60, "harmless": 0}
+        if "/files/" in request.full_url:
+            return self.answer({"attributes": {"last_analysis_stats": stats}})
         return self.answer({"attributes": {"status": "completed" if done else "queued", "stats": stats}})
 
     @staticmethod
@@ -99,20 +98,19 @@ class VirusTotalTest(unittest.TestCase):
         self.assertIn("scan in progress", text)
         self.assertIn("`a.zip` was flagged by Acme: Generic", text)
 
-    def test_known_files_are_scanned_again_by_hash(self):
+    def test_known_files_are_looked_up_with_one_request(self):
         sums = Path(next(iter(self.files(1).values()))).with_name("SHA256SUMS")
         sums.write_text("abc  a.zip\ndef *b.zip\n")
-        server = FakeServer(polls_until_done=3)
-        results = virustotal.rescan(server.client(), virustotal.read_sums(sums), timeout=900)
+        server = FakeServer()
+        results = virustotal.look_up(server.client(), virustotal.read_sums(sums))
         self.assertEqual({name: digest for name, (digest, _) in results.items()}, {"a.zip": "abc", "b.zip": "def"})
-        self.assertEqual([stats["malicious"] for _, stats in results.values()], [0, 0])
+        self.assertEqual(len(server.times), 2)
         self.assert_within_limit(server.times)
 
-    def test_a_slow_new_scan_leaves_the_current_results(self):
-        server = FakeServer(polls_until_done=10_000)
-        results = virustotal.rescan(server.client(), {"a.zip": "abc"}, timeout=300)
-        self.assertEqual(results["a.zip"][1]["malicious"], 1)
-        self.assertLess(server.now, 400)
+    def test_gives_up_when_the_daily_quota_is_gone(self):
+        server = FakeServer(failures=[429] * 100)
+        self.assertEqual(virustotal.scan(server.client(), self.files(9), timeout=900), {})
+        self.assertEqual(len(server.times), virustotal.RETRIES)
 
     def test_a_new_report_replaces_the_old_one(self):
         old = virustotal.report({"a.zip": ("abc", None)}) + "\n## Changes\n"

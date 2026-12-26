@@ -38,7 +38,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("hollerboard")
             .with_inner_size([940.0, 720.0])
-            .with_min_inner_size([640.0, 420.0])
+            .with_min_inner_size([780.0, 420.0])
             .with_icon(icon),
         ..Default::default()
     };

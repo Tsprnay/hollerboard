@@ -46,10 +46,20 @@ pub enum VirtualOutput {
     Device(String),
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum View {
+    #[default]
+    Tiles,
+    Compact,
+    Table,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub language: Language,
+    pub view: View,
     pub route: Route,
     pub overlap: bool,
     pub auto_update: bool,
@@ -76,6 +86,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: Language::detect(),
+            view: View::Tiles,
             route: Route::Everyone,
             overlap: false,
             auto_update: false,
@@ -227,6 +238,7 @@ mod tests {
         library.clips[0].hotkey = Some("control+Numpad4".parse().unwrap());
         library.clips[0].color = Some([229, 72, 77]);
         library.clips[1].pinned = true;
+        library.settings.view = View::Table;
         library.settings.stop_hotkey = Some("F9".parse().unwrap());
         library.settings.virtual_output = VirtualOutput::Device("wasapi:abc".into());
 

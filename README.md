@@ -21,6 +21,7 @@ same microphone, and your friends hear both you and the sounds.
 - Separate volumes for your headphones, your friends and your voice
 - Categories, search, drag and drop
 - Colors for sounds, and pins that keep your favorites on top
+- Tiles, small tiles or a table
 - MP3, WAV, FLAC, OGG Vorbis, M4A/AAC and AIFF
 - Twelve starter sounds, and more from any direct link to an audio file
 - English, German, French, Spanish, Italian, Portuguese, Polish, Ukrainian and Russian

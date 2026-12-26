@@ -20,6 +20,9 @@ pub enum Icon {
     Headphones,
     Speaker,
     Pin,
+    Tiles,
+    Compact,
+    Table,
 }
 
 /// Draws an icon designed on a 16 by 16 grid.
@@ -76,6 +79,22 @@ pub fn paint(painter: &Painter, center: Pos2, icon: Icon, color: Color32) {
             painter.rect_filled(area(4.5, 1.5, 11.5, 3.5), 0.8, color);
             fill(vec![at(6.0, 3.0), at(10.0, 3.0), at(10.5, 7.0), at(12.5, 9.5), at(3.5, 9.5), at(5.5, 7.0)]);
             painter.line_segment([at(8.0, 9.5), at(8.0, 14.5)], stroke);
+        }
+        Icon::Tiles => {
+            for (x, y) in [(2.0, 2.0), (9.0, 2.0), (2.0, 9.0), (9.0, 9.0)] {
+                painter.rect_filled(area(x, y, x + 5.0, y + 5.0), 1.2, color);
+            }
+        }
+        Icon::Compact => {
+            for y in [2.5, 6.75, 11.0] {
+                painter.rect_filled(area(1.5, y, 7.3, y + 2.5), 0.8, color);
+                painter.rect_filled(area(8.7, y, 14.5, y + 2.5), 0.8, color);
+            }
+        }
+        Icon::Table => {
+            for y in [3.0, 7.2, 11.4] {
+                painter.rect_filled(area(1.5, y, 14.5, y + 1.6), 0.8, color);
+            }
         }
         Icon::Speaker => {
             painter.rect_filled(area(1.5, 5.8, 4.5, 10.2), 0.8, color);

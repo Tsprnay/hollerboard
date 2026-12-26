@@ -9,9 +9,12 @@ use eframe::egui::{
     self, Align, Button, CentralPanel, Frame, Key, Layout, Margin, Panel, RichText, Sense, Vec2,
 };
 
+use icons::Icon;
+
 use crate::{
     app::App,
     audio::{decode::EXTENSIONS, engine::Status},
+    library::View,
     soundpad,
 };
 
@@ -66,12 +69,34 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
             if ui.button(text.add_link).clicked() {
                 app.link = Some(Default::default());
             }
+            view_menu(app, ui);
             let search = egui::TextEdit::singleline(&mut app.query)
                 .hint_text(text.search)
                 .margin(Margin::symmetric(10, 6))
                 .desired_width(f32::INFINITY);
             ui.add(search);
         });
+    });
+}
+
+fn view_menu(app: &mut App, ui: &mut egui::Ui) {
+    let text = app.text();
+    let view = &mut app.library.settings.view;
+    let icon = match view {
+        View::Tiles => Icon::Tiles,
+        View::Compact => Icon::Compact,
+        View::Table => Icon::Table,
+    };
+    let response = icons::button(ui, icon, theme::TEXT, text.view);
+    egui::Popup::menu(&response).show(|ui| {
+        ui.spacing_mut().button_padding.x = 10.0;
+        for (option, name) in
+            [(View::Tiles, text.tiles), (View::Compact, text.compact_tiles), (View::Table, text.table)]
+        {
+            if ui.selectable_value(view, option, name).clicked() {
+                ui.close();
+            }
+        }
     });
 }
 

@@ -28,9 +28,9 @@ same microphone, and your friends hear both you and the sounds.
 
 Get the latest build from [Releases](https://github.com/Tsprnay/hollerboard/releases/latest).
 
-| | Installer | Portable |
+| | Package | Portable |
 | --- | --- | --- |
-| Windows x64, ARM64 | `-setup.exe` | `-portable.zip` |
+| Windows x64, ARM64 | | `-portable.zip` |
 | Linux x64, ARM64 | `.deb` | `-portable.tar.gz` |
 | macOS Apple silicon, Intel | `.dmg` | |
 
@@ -61,8 +61,7 @@ through unchanged.
 
 Setup copies one library to `Program Files\Hollerboard Microphone`, registers it, and
 adds it to the effects of the chosen microphone. Existing effects stay in place.
-**Disconnect** puts everything back, and so does the uninstaller. If you use the portable
-version, disconnect before deleting it.
+**Disconnect** puts everything back, so press it before deleting Hollerboard.
 
 The library has no paid signature yet. If Windows refuses to load it, Hollerboard offers
 to allow unsigned audio effects (`DisableProtectedAudioDG`). That applies to the whole

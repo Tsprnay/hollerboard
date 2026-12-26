@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/package.sh <rust target> <os> <arch>
+# WINDOWS_SETUP=1 also builds the Windows installer, which needs Inno Setup.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,9 +18,11 @@ docs=(README.md LICENSE-MIT LICENSE-APACHE NOTICE)
 case $os in
   windows)
     cp "$bin/hollerboard.exe" "$bin/hollerboard_mic.dll" "${docs[@]}" "$stage/"
-    iscc=$(command -v iscc || echo "/c/Program Files (x86)/Inno Setup 6/ISCC.exe")
-    MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DAppVersion=$version" "/DArch=$arch" \
-      "/DSource=$(cygpath -aw "$stage")" "/DOutput=$(cygpath -aw "$dist")" packaging/windows/setup.iss
+    if [ "${WINDOWS_SETUP:-0}" = 1 ]; then
+      iscc=$(command -v iscc || echo "/c/Program Files (x86)/Inno Setup 6/ISCC.exe")
+      MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DAppVersion=$version" "/DArch=$arch" \
+        "/DSource=$(cygpath -aw "$stage")" "/DOutput=$(cygpath -aw "$dist")" packaging/windows/setup.iss
+    fi
     touch "$stage/portable"
     (cd target/package && 7z a -tzip -bso0 "../../$dist/$name-portable.zip" "$name")
     ;;

@@ -146,6 +146,10 @@ fn empty(app: &mut App, ui: &mut egui::Ui) {
                 if ui.button(text.starter_sounds).clicked() {
                     app.add_starter_sounds();
                 }
+                #[cfg(windows)]
+                if ui.button(text.import_soundpad).clicked() {
+                    app.import_soundpad();
+                }
             }
         } else {
             ui.label(RichText::new(text.nothing_found).size(22.0));

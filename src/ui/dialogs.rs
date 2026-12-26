@@ -183,6 +183,12 @@ fn settings(app: &mut App, ctx: &egui::Context) {
                         ui.selectable_value(current, language, name);
                     }
                 });
+                #[cfg(windows)]
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(text.import_soundpad).clicked() {
+                        app.import_soundpad();
+                    }
+                });
             });
             section(ui, text.updates);
             ui.checkbox(&mut app.library.settings.auto_update, text.auto_update);

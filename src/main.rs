@@ -8,6 +8,8 @@ mod effect;
 mod hotkeys;
 mod i18n;
 mod library;
+#[cfg(windows)]
+mod soundpad;
 mod starter;
 mod ui;
 mod update;

@@ -86,4 +86,7 @@ pub static TEXT: Text = Text {
     update_ready: "La nueva versión está instalada y se abrirá la próxima vez.",
     restart: "Reiniciar ahora",
     open_page: "Abrir la página de descarga",
+    import_soundpad: "Importar de Soundpad",
+    import_missing: "Estos sonidos de Soundpad ya no existen:",
+    import_nothing: "Todo lo de Soundpad ya está aquí",
 };

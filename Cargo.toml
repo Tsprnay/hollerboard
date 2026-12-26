@@ -51,6 +51,7 @@ windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 hollerboard-mic-effect = { path = "crates/mic-effect" }
+roxmltree = "0.21"
 sha2 = "0.11"
 winreg = "0.56"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

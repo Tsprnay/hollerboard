@@ -156,6 +156,9 @@ pub struct Text {
     pub auto_update: &'static str,
     pub update_ready: &'static str,
     pub restart: &'static str,
+    pub import_soundpad: &'static str,
+    pub import_missing: &'static str,
+    pub import_nothing: &'static str,
     pub open_page: &'static str,
 }
 

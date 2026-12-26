@@ -32,6 +32,7 @@ use crate::{
 use crate::{
     audio::devices::DeviceInfo,
     effect::{setup, verify},
+    soundpad::{self, SoundList},
 };
 
 #[cfg(not(windows))]
@@ -420,6 +421,31 @@ impl App {
                 }
             }
             Err(error) => self.message = Some(format!("{error:#}")),
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn import_soundpad(&mut self) {
+        let chosen = soundpad::default_path()
+            .or_else(|| rfd::FileDialog::new().add_filter("Soundpad", &[soundpad::EXTENSION]).pick_file());
+        let Some(path) = chosen else { return };
+        let imported = match SoundList::read(&path) {
+            Ok(list) => list.import(&mut self.library),
+            Err(error) => {
+                self.message = Some(format!("{error:#}"));
+                return;
+            }
+        };
+        self.settings_open = false;
+        self.category = None;
+        self.query.clear();
+        if !imported.missing.is_empty() {
+            self.message = Some(format!("{} {}", self.text().import_missing, imported.missing.join(", ")));
+        } else if imported.clips.is_empty() {
+            self.message = Some(self.text().import_nothing.to_owned());
+        }
+        for clip in imported.clips {
+            let _ = self.measure.send(clip);
         }
     }
 

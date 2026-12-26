@@ -12,7 +12,9 @@ use roxmltree::{Document, Node};
 use crate::library::Library;
 
 pub const EXTENSION: &str = "spl";
-const CONTROL: u32 = 2;
+/// The same bits as in `RegisterHotKey`.
+const MODIFIERS: [(u32, Modifiers); 4] =
+    [(1, Modifiers::ALT), (2, Modifiers::CONTROL), (4, Modifiers::SHIFT), (8, Modifiers::META)];
 
 pub struct SoundList {
     sounds: Vec<Sound>,
@@ -96,12 +98,9 @@ fn children<'a>(node: Node<'a, 'a>, tag: &'static str) -> impl Iterator<Item = N
 
 fn hotkey(sound: Node) -> Option<HotKey> {
     let number = |name| sound.attribute(name).and_then(|value| value.parse::<u32>().ok());
-    let modifiers = match number("keyModifiers").unwrap_or(0) {
-        0 => Modifiers::empty(),
-        CONTROL => Modifiers::CONTROL,
-        _ => return None,
-    };
-    Some(HotKey::new(Some(modifiers), code_of(number("key")?)?))
+    let bits = number("keyModifiers").unwrap_or(0);
+    let modifiers = MODIFIERS.iter().filter(|(bit, _)| bits & bit != 0).map(|(_, modifier)| *modifier);
+    Some(HotKey::new(Some(modifiers.collect()), code_of(number("key")?)?))
 }
 
 /// Soundpad stores virtual key codes of Windows.
@@ -225,18 +224,22 @@ mod tests {
             format!(r#"<Sound url="{}" title="" {keys}/>"#, path.display())
         };
         let text = format!(
-            "<Soundlist>{}{}{}{}</Soundlist>",
+            "<Soundlist>{}{}{}{}{}{}</Soundlist>",
             sound("a.mp3", r#"keyModifiers="0" key="221""#),
             sound("b.mp3", r#"keyModifiers="2" key="101""#),
-            sound("c.mp3", r#"keyModifiers="0" key="117""#),
-            sound("d.mp3", r#"keyModifiers="0" key="7""#),
+            sound("c.mp3", r#"keyModifiers="1" key="75""#),
+            sound("d.mp3", r#"keyModifiers="6" key="117""#),
+            sound("e.mp3", r#"keyModifiers="0" key="117""#),
+            sound("f.mp3", r#"keyModifiers="0" key="7""#),
         );
         let mut library = Library::default();
         library.settings.stop_hotkey = Some("F6".parse().unwrap());
         SoundList::parse(&text).unwrap().import(&mut library);
         let hotkeys: Vec<_> = library.clips.iter().map(|clip| clip.hotkey).collect();
-        let expected = ["BracketRight", "control+Numpad5"].map(|text| Some(text.parse().unwrap()));
-        assert_eq!(hotkeys, [expected[0], expected[1], None, None]);
+        let expected = ["BracketRight", "control+Numpad5", "alt+KeyK", "control+shift+F6"]
+            .map(|text| Some(text.parse().unwrap()));
+        assert_eq!(hotkeys[..4], expected);
+        assert_eq!(hotkeys[4..], [None, None]);
         assert!(library.settings.stop_hotkey.is_some());
     }
 

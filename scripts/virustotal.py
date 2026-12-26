@@ -64,29 +64,66 @@ class Client:
         return answer["data"]["id"], hashlib.sha256(content).hexdigest()
 
     def rescan(self, digest):
-        return self.request(f"{API}/files/{digest}/analyse", data=b"")["data"]["id"], digest
+        self.request(f"{API}/files/{digest}/analyse", data=b"")
+
+    def known(self, digest):
+        """The date and the results that the page of a file shows right now."""
+        attributes = self.request(f"{API}/files/{digest}")["data"]["attributes"]
+        found = summary(attributes["last_analysis_stats"], attributes.get("last_analysis_results", {}))
+        return attributes["last_analysis_date"], found
 
     def analysis(self, identifier):
         attributes = self.request(f"{API}/analyses/{identifier}")["data"]["attributes"]
         if attributes["status"] != "completed":
             return None
-        results = attributes.get("results", {}).items()
-        flagged = [
-            f"{engine}: {result.get('result')}"
-            for engine, result in sorted(results)
-            if result.get("category") in ("malicious", "suspicious")
-        ]
-        return attributes["stats"] | {"engines": flagged}
+        return summary(attributes["stats"], attributes.get("results", {}))
+
+
+def summary(stats, results):
+    flagged = [
+        f"{engine}: {result.get('result')}"
+        for engine, result in sorted(results.items())
+        if result.get("category") in ("malicious", "suspicious")
+    ]
+    return stats | {"engines": flagged}
+
+
+def rescan(client, digests, timeout):
+    """Asks for new scans of known files. Those that take too long keep their current results."""
+    dates, results = {}, {}
+    for name, digest in digests.items():
+        try:
+            dates[name], stats = client.known(digest)
+            results[name] = (digest, stats)
+            client.rescan(digest)
+        except (urllib.error.URLError, TimeoutError) as error:
+            print(f"::warning::VirusTotal did not accept {name}: {error}", flush=True)
+            dates.pop(name, None)
+
+    deadline = client.clock() + timeout
+    while dates and client.clock() < deadline:
+        for name, before in list(dates.items()):
+            try:
+                date, stats = client.known(digests[name])
+            except (urllib.error.URLError, TimeoutError) as error:
+                print(f"::warning::VirusTotal result for {name} failed: {error}", flush=True)
+                del dates[name]
+                continue
+            results[name] = (digests[name], stats)
+            if date > before:
+                del dates[name]
+                print(f"{name}: {stats}", flush=True)
+    for name in dates:
+        print(f"{name}: no new scan yet, current results are {results[name][1]}", flush=True)
+    return results
 
 
 def scan(client, files, timeout):
-    """`files` maps names to a path to upload or to the SHA-256 of a file that VirusTotal already has."""
     pending, results = {}, {}
-    for name, source in files.items():
+    for name, path in files.items():
         print(f"submitting {name}", flush=True)
         try:
-            submit = client.upload if isinstance(source, Path) else client.rescan
-            pending[name], digest = submit(source)
+            pending[name], digest = client.upload(path)
             results[name] = (digest, None)
         except (urllib.error.URLError, TimeoutError) as error:
             print(f"::warning::VirusTotal did not accept {name}: {error}", flush=True)
@@ -151,13 +188,13 @@ def main():
     if not key:
         sys.exit("VT_API_KEY is not set")
     if options.source.is_dir():
-        files = {path.name: path for path in sorted(options.source.rglob("*")) if path.is_file()}
+        files, run = {path.name: path for path in sorted(options.source.rglob("*")) if path.is_file()}, scan
     else:
-        files = read_sums(options.source)
+        files, run = read_sums(options.source), rescan
     if not files:
         sys.exit(f"no files in {options.source}")
 
-    results = scan(Client(key), files, options.timeout)
+    results = run(Client(key), files, options.timeout)
     if not results:
         sys.exit("nothing was scanned")
     text = report(results)

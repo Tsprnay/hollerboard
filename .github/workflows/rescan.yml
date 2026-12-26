@@ -36,6 +36,6 @@ jobs:
         run: |
           gh release download "$TAG" --pattern SHA256SUMS
           gh release view "$TAG" --json body --jq .body > notes.md
-          python3 scripts/virustotal.py SHA256SUMS --timeout 2700 --notes notes.md --output new-notes.md
+          python3 scripts/virustotal.py SHA256SUMS --timeout 1200 --notes notes.md --output new-notes.md
           gh release edit "$TAG" --notes-file new-notes.md
           cat new-notes.md >> "$GITHUB_STEP_SUMMARY"

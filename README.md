@@ -38,7 +38,8 @@ Get the latest build from [Releases](https://github.com/Tsprnay/hollerboard/rele
 
 On Windows, unpack the archive and run `hollerboard.exe`. The portable version keeps its
 library next to the program, the others keep it in your user profile. Release notes link to the
-VirusTotal scan of every file, and `SHA256SUMS` holds the checksums.
+VirusTotal scan of every file, and `SHA256SUMS` holds the checksums. To check that a
+file was built from this repository, run `gh attestation verify <file> -R Tsprnay/hollerboard`.
 
 The builds are not signed yet. Windows SmartScreen may show a warning, and macOS needs
 a right click and **Open** the first time.

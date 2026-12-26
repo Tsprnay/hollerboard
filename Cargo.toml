@@ -40,7 +40,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "adpcm", "aiff", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 sys-locale = "0.3.2"
 toml = "1.2.3"
-ureq = { version = "3.6.0", default-features = false, features = ["gzip", "native-tls-no-default"] }
+ureq = { version = "3.6.0", default-features = false, features = ["gzip", "json", "native-tls-no-default"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
@@ -51,7 +51,9 @@ windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 hollerboard-mic-effect = { path = "crates/mic-effect" }
+sha2 = "0.11"
 winreg = "0.56"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [profile.release]
 lto = "thin"

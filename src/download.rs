@@ -30,16 +30,18 @@ pub struct Download {
     bytes: Vec<u8>,
 }
 
+pub fn agent() -> Agent {
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier);
+    Agent::config_builder().timeout_global(Some(TIMEOUT)).tls_config(tls.build()).build().into()
+}
+
 pub fn fetch(link: &str) -> Result<Download> {
     let link = link.trim();
     let uri: Uri = link.parse().context("this is not a link")?;
     if !matches!(uri.scheme_str(), Some("http" | "https")) {
         bail!("the link must start with http:// or https://");
     }
-    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier);
-    let agent: Agent =
-        Agent::config_builder().timeout_global(Some(TIMEOUT)).tls_config(tls.build()).build().into();
-    let mut response = agent.get(link).call().context("cannot download the file")?;
+    let mut response = agent().get(link).call().context("cannot download the file")?;
     let kind = response.body().mime_type().unwrap_or_default().to_owned();
     if kind == "text/html" {
         bail!("this link opens a web page, not an audio file");
@@ -102,7 +104,7 @@ fn extension_of(kind: &str) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -113,7 +115,7 @@ mod tests {
     use crate::audio::decode::tests::write_wav;
 
     /// Answers a single request and returns the address to ask.
-    fn serve(kind: &str, body: Vec<u8>) -> String {
+    pub fn serve(kind: &str, body: Vec<u8>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let head = format!(

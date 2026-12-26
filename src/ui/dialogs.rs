@@ -6,10 +6,11 @@ use crate::library::VirtualOutput;
 #[cfg(windows)]
 use crate::{app::EffectRequest, effect::setup};
 use crate::{
-    app::{App, CaptureTarget, LinkRequest},
+    app::{App, CaptureTarget, LinkRequest, UpdateState},
     audio::{devices::DeviceInfo, engine::Status},
     hotkeys::{self, HotKey},
     i18n::Language,
+    update,
 };
 
 pub fn show(app: &mut App, ctx: &egui::Context) {
@@ -166,7 +167,7 @@ fn settings(app: &mut App, ctx: &egui::Context) {
     let response = modal("settings").show(ctx, |ui| {
         ui.set_width(520.0);
         ui.heading(text.settings);
-        let height = (ctx.content_rect().height() - 180.0).max(200.0);
+        let height = (ctx.content_rect().height() - 130.0).max(200.0);
         egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
             section(ui, text.audio);
             audio(app, ui);
@@ -183,6 +184,9 @@ fn settings(app: &mut App, ctx: &egui::Context) {
                     }
                 });
             });
+            section(ui, text.updates);
+            ui.checkbox(&mut app.library.settings.auto_update, text.auto_update);
+            updates(app, ui);
         });
         ui.add_space(8.0);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -194,6 +198,65 @@ fn settings(app: &mut App, ctx: &egui::Context) {
     });
     if response.should_close() && app.capturing.is_none() {
         app.settings_open = false;
+    }
+}
+
+fn updates(app: &mut App, ui: &mut egui::Ui) {
+    let text = app.text();
+    let busy = |ui: &mut egui::Ui, label: &str| {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(label);
+        });
+    };
+    let mut check = false;
+    match &app.update {
+        UpdateState::Checking(_) => return busy(ui, text.checking),
+        #[cfg(windows)]
+        UpdateState::Installing(_) => return busy(ui, text.downloading),
+        #[cfg(windows)]
+        UpdateState::Installed => {
+            ui.label(text.update_ready);
+            if primary(ui, text.restart).clicked() {
+                app.restart(ui.ctx());
+            }
+            return;
+        }
+        UpdateState::Available(update) => {
+            ui.label(format!("{} {}", text.update_available, update.version));
+            #[cfg(windows)]
+            let archive = update.archive.clone();
+            ui.horizontal(|ui| {
+                #[cfg(windows)]
+                if let Some(archive) = archive
+                    && primary(ui, text.install_update).clicked()
+                {
+                    app.install_update(archive, ui.ctx());
+                }
+                if ui.button(text.open_page).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(update::PAGE));
+                }
+            });
+            return;
+        }
+        UpdateState::Unknown => {
+            ui.label(RichText::new(format!("Hollerboard {}", update::VERSION)).color(theme::MUTED));
+        }
+        UpdateState::Latest => {
+            ui.label(RichText::new(format!("{} {}", text.up_to_date, update::VERSION)).color(theme::MUTED));
+        }
+        UpdateState::Failed(error) => {
+            ui.label(RichText::new(error).color(theme::ERROR));
+        }
+    }
+    ui.horizontal(|ui| {
+        check = ui.button(text.check_updates).clicked();
+        if matches!(app.update, UpdateState::Failed(_)) && ui.button(text.open_page).clicked() {
+            ui.ctx().open_url(egui::OpenUrl::new_tab(update::PAGE));
+        }
+    });
+    if check {
+        app.check_updates(ui.ctx());
     }
 }
 

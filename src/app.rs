@@ -1,5 +1,7 @@
 use std::{
+    cell::Cell,
     path::{Path, PathBuf},
+    rc::Rc,
     sync::{
         Arc,
         atomic::Ordering::Relaxed,
@@ -23,6 +25,7 @@ use crate::{
     i18n::Text,
     library::Library,
     starter, ui,
+    update::{self, Update},
 };
 
 #[cfg(windows)]
@@ -75,6 +78,21 @@ impl LinkDialog {
     pub fn is_busy(&self) -> bool {
         self.task.is_some()
     }
+}
+
+#[derive(Default)]
+pub enum UpdateState {
+    #[default]
+    Unknown,
+    Checking(Receiver<anyhow::Result<Option<Update>>>),
+    Latest,
+    Available(Update),
+    #[cfg(windows)]
+    Installing(Receiver<anyhow::Result<()>>),
+    /// The new version is in place and waits for the next start.
+    #[cfg(windows)]
+    Installed,
+    Failed(String),
 }
 
 /// Unsaved changes in the clip editor.
@@ -133,6 +151,9 @@ pub struct App {
     pub capture_hint: bool,
     pub message: Option<String>,
     pub last_clip: Option<u64>,
+    pub update: UpdateState,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    restart: Rc<Cell<bool>>,
     #[cfg(windows)]
     pub effect_outdated: bool,
     #[cfg(windows)]
@@ -152,7 +173,7 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(ctx: &egui::Context, path: PathBuf) -> Self {
+    pub fn new(ctx: &egui::Context, path: PathBuf, restart: Rc<Cell<bool>>) -> Self {
         let mut message = None;
         let first_start = !path.exists();
         let library = Library::load(&path).unwrap_or_else(|_| {
@@ -180,6 +201,8 @@ impl App {
             capture_hint: false,
             message,
             last_clip: None,
+            update: UpdateState::default(),
+            restart,
             #[cfg(windows)]
             effect_outdated: setup::is_outdated(),
             #[cfg(windows)]
@@ -204,6 +227,9 @@ impl App {
         app.connect_monitor();
         app.connect_virtual_mic();
         app.bind_hotkeys();
+        if app.library.settings.auto_update {
+            app.check_updates(ctx);
+        }
         app
     }
 
@@ -462,6 +488,46 @@ impl App {
         }
     }
 
+    pub fn check_updates(&mut self, ctx: &egui::Context) {
+        self.update = UpdateState::Checking(in_background(ctx, update::check));
+    }
+
+    #[cfg(windows)]
+    pub fn install_update(&mut self, archive: update::Asset, ctx: &egui::Context) {
+        self.update = UpdateState::Installing(in_background(ctx, move || update::install::install(&archive)));
+    }
+
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    fn poll_update(&mut self, ctx: &egui::Context) {
+        let next = match &self.update {
+            UpdateState::Checking(task) => task.try_recv().ok().map(|result| match result {
+                Ok(None) => UpdateState::Latest,
+                Ok(Some(update)) => UpdateState::Available(update),
+                Err(error) => UpdateState::Failed(format!("{error:#}")),
+            }),
+            #[cfg(windows)]
+            UpdateState::Installing(task) => task.try_recv().ok().map(|result| match result {
+                Ok(()) => UpdateState::Installed,
+                Err(error) => UpdateState::Failed(format!("{error:#}")),
+            }),
+            _ => None,
+        };
+        let Some(next) = next else { return };
+        self.update = next;
+        #[cfg(windows)]
+        if self.library.settings.auto_update
+            && let UpdateState::Available(Update { archive: Some(archive), .. }) = &self.update
+        {
+            self.install_update(archive.clone(), ctx);
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn restart(&mut self, ctx: &egui::Context) {
+        self.restart.set(true);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
     fn add_file(&mut self, path: &Path) {
         if is_supported(path)
             && let Some(id) = self.library.add_clip(path.to_owned(), self.category)
@@ -605,6 +671,7 @@ impl eframe::App for App {
         self.poll_hotkeys(ctx);
         self.poll_loaded();
         self.poll_link();
+        self.poll_update(ctx);
         #[cfg(windows)]
         self.poll_effect();
         self.reconnect(ctx);
@@ -621,6 +688,19 @@ impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         let _ = self.library.save(&self.path);
     }
+}
+
+fn in_background<T: Send + 'static>(
+    ctx: &egui::Context,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Receiver<T> {
+    let (sender, receiver) = channel();
+    let ctx = ctx.clone();
+    thread::spawn(move || {
+        let _ = sender.send(work());
+        ctx.request_repaint();
+    });
+    receiver
 }
 
 fn spawn_measurer(ctx: egui::Context, results: Sender<Loaded>) -> Sender<(u64, PathBuf)> {

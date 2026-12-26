@@ -10,8 +10,9 @@ mod i18n;
 mod library;
 mod starter;
 mod ui;
+mod update;
 
-use std::path::PathBuf;
+use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use eframe::egui;
 
@@ -24,30 +25,45 @@ fn main() -> eframe::Result {
         }
     }
 
+    let program = std::env::current_exe();
+    #[cfg(windows)]
+    update::install::clean_up();
+    let restart = Rc::new(Cell::new(false));
+    let requested = restart.clone();
+
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png")).unwrap_or_default();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("hollerboard")
-            .with_inner_size([940.0, 640.0])
+            .with_inner_size([940.0, 720.0])
             .with_min_inner_size([640.0, 420.0])
             .with_icon(icon),
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "Hollerboard",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             ui::theme::apply(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(&cc.egui_ctx, library_path())))
+            Ok(Box::new(app::App::new(&cc.egui_ctx, library_path(), requested)))
         }),
-    )
+    );
+    // Only now are the hotkeys and the microphone free for the next copy.
+    if let (true, Ok(program)) = (restart.get(), program) {
+        let _ = std::process::Command::new(program).spawn();
+    }
+    result
 }
 
 /// The portable build ships with a `portable` marker and keeps its data next to the program.
+fn portable_folder() -> Option<PathBuf> {
+    let folder = std::env::current_exe().ok()?.parent()?.to_owned();
+    folder.join("portable").exists().then_some(folder)
+}
+
 fn library_path() -> PathBuf {
-    let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
-    if let Some(folder) = beside.filter(|folder| folder.join("portable").exists()) {
+    if let Some(folder) = portable_folder() {
         return folder.join("library.toml");
     }
     directories::ProjectDirs::from("", "", "hollerboard")

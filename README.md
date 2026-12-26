@@ -6,6 +6,7 @@
 <p align="center">
   <a href="https://github.com/Tsprnay/hollerboard/actions/workflows/ci.yml"><img src="https://github.com/Tsprnay/hollerboard/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/Tsprnay/hollerboard/releases/latest"><img src="https://img.shields.io/github/v/release/Tsprnay/hollerboard?color=f9731c" alt="Release"></a>
+  <a href="https://github.com/Tsprnay/hollerboard/releases"><img src="https://img.shields.io/github/downloads/Tsprnay/hollerboard/total?color=f9731c" alt="Downloads"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-f9731c" alt="License"></a>
 </p>
 
@@ -22,7 +23,8 @@ same microphone, and your friends hear both you and the sounds.
 - MP3, WAV, FLAC, OGG Vorbis, M4A/AAC and AIFF
 - Twelve starter sounds, and more from any direct link to an audio file
 - English, German, French, Spanish, Italian, Portuguese, Polish, Ukrainian and Russian
-- No account, and no network access except for the links you paste
+- Updates from Settings with one button, or automatically if you turn that on
+- No account and no tracking. The network is used only for links you paste and for updates
 
 ## Download
 

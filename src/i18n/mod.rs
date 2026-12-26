@@ -147,6 +147,16 @@ pub struct Text {
     pub no_output: &'static str,
     pub library_broken: &'static str,
     pub save_failed: &'static str,
+    pub updates: &'static str,
+    pub check_updates: &'static str,
+    pub checking: &'static str,
+    pub up_to_date: &'static str,
+    pub update_available: &'static str,
+    pub install_update: &'static str,
+    pub auto_update: &'static str,
+    pub update_ready: &'static str,
+    pub restart: &'static str,
+    pub open_page: &'static str,
 }
 
 #[cfg(test)]

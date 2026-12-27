@@ -8,6 +8,7 @@
   <a href="https://github.com/Tsprnay/hollerboard/releases/latest"><img src="https://img.shields.io/github/v/release/Tsprnay/hollerboard?color=f9731c" alt="Release"></a>
   <a href="https://github.com/Tsprnay/hollerboard/releases"><img src="https://img.shields.io/github/downloads/Tsprnay/hollerboard/total?color=f9731c" alt="Downloads"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-f9731c" alt="License"></a>
+  <a href="https://rustyard.store/apps/hollerboard/"><img src="https://rustyard.store/badge.svg" alt="Listed on Rustyard"></a>
 </p>
 
 <p align="center"><img src="docs/screenshot.png" width="860" alt="The main window with a grid of sounds"></p>
